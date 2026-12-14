@@ -11,7 +11,7 @@
 - 想换图:把同名文件放进本目录覆盖即可,无需改代码;
 - **尺寸统一 400×562**(官方原图是 500×702,由流水线 `optimize_images.js` 缩过);
   `style.css` 里写死了 `aspect-ratio: 400 / 562`,换图时**保持这个比例**,否则加载完会跳一下;
-- 体积参考:单张约 16 KB,全量 1576 张约 **25.5 MB**;
+- 体积参考:单张约 16.5 KB,全量 1675 张约 **27.0 MB**;
 - 版权归游戏官方(1939 Games)所有,仅作粉丝向非商业交流使用。
 
 ## 怎么下载
@@ -25,7 +25,7 @@ cd ../pipeline
 $env:HTTPS_PROXY='http://127.0.0.1:7897'; $env:NODE_USE_ENV_PROXY='1'
 node fetch_image_index.js
 
-# 2) 下载游戏卡库需要的 1576 张 AVIF(约 48 MB)
+# 2) 下载游戏卡库需要的 1675 张 AVIF(约 51 MB)
 node fetch_images.js
 
 # 3) 缩到 400 宽,体积减半(唯一需要第三方依赖的一步)
@@ -44,10 +44,10 @@ node fetch_images.js --verify
 
 ```
 https://www.kards.com/images/card/<版本>/<语言>/<image>
-例:https://www.kards.com/images/card/v53/zh-Hans/13e_dragons.avif
+例:https://www.kards.com/images/card/v55/zh-Hans/13e_dragons.avif
 ```
 
-- `<版本>` **不要写死**:接口的 `node.image` 字段会给当前版本(实测 v52 → v53);
+- `<版本>` **不要写死**:接口的 `node.image` 字段会给当前版本(实测 v52 → v53 → v55);
   `fetch_image_index.js` 就是去取这个值的,没有它脚本只能用兜底版本并警告。
 - `<语言>` 取 `zh-Hans`(中文)或 `en-EN`(英文)。接口给的路径**恒为 `en-EN`**,
   改 `Accept-Language` 无效,所以中文图是脚本自己替换语言段拼出来的。
@@ -66,7 +66,7 @@ https://www.kards.com/images/card/<版本>/<语言>/<image>
 **注意:降质量没用。** 实测官方图已经是 q50 左右的水平,按 q60 重压体积反而涨 5%,
 唯一有效的杠杆是分辨率 —— 详细对照表见流水线 `optimize_images.js` 的头部注释。
 
-> 卡图**已纳入版本控制**(全量约 25.5 MB / 1576 张),线上 GitHub Pages 直接引用本目录。
+> 卡图**已纳入版本控制**(全量约 27.0 MB / 1675 张),线上 GitHub Pages 直接引用本目录。
 > 早期版本曾用 `.gitignore` 忽略 `images/*.avif`,结果是**线上试玩版一张图都没有**
 > —— 预览、候选预览、结算卡图全部静默降级。换图/下架:改完文件直接提交即可。
 > 游戏本体不依赖卡图,图缺失时只是不显示,不影响游玩。

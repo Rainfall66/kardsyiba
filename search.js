@@ -6,7 +6,7 @@
  *      例:334 德国 坦克 → 别名 334 且国籍德国 且类型坦克
  *
  * 词元识别(与顺序无关):
- *   - 国籍词:苏联/美国/日本/德国/英国/法国/意大利/波兰/芬兰/澳新军团
+ *   - 国籍词:苏联/美国/日本/德国/英国/法国/意大利/波兰/芬兰/澳新军团/中立
  *     以及常用简称:苏/美/日/德/英/法/意/波/芬/澳
  *   - 类型词:步兵/坦克/火炮/战斗机/轰炸机/指令/反制(简称:炮/飞机 等)
  *   - 其它词:依次尝试「卡名子串」「别名子串」;都不命中才算这个词失败
@@ -33,6 +33,7 @@
     { key: '波兰', words: ['波兰', '波', 'poland'] },
     { key: '芬兰', words: ['芬兰', '芬', 'finland'] },
     { key: '澳新军团', words: ['澳新军团', '澳新', '澳', 'anzac'] },
+    { key: '中立', words: ['中立', 'neutral'] },
   ];
 
   // 类型:规范名 → 可接受的写法
@@ -73,30 +74,25 @@
    * 返回 { raw, tokens:[{text, kind, key}], hasField, hasFree }
    * kind: 'nation' | 'type' | 'rarity' | 'free'
    *
-   * 优先级(重要):若某个词与某张卡的**卡名完全相同**,一律先当卡名(自由词)处理。
-   * 否则像「标准弹药」「特殊增援」这类卡名会被稀有度/字段词抢走语义。
+   * 优先级(重要):
+   * - 字段词(国籍/类型/稀有度)始终按字段语义解析,确保「334 德国 坦克」等复合查询
+   *   不会被同名衍生卡「坦克」(panzer)抢走类型词语义;
+   * - 非字段词的多字卡名(如「标准弹药」「特殊增援」)自然归为自由词;
+   * - 单词语查询若恰好命中某张卡的精确卡名(如搜「坦克」命中衍生卡「坦克」),
+   *   search() 会把该卡置顶,且提交时仍按精确卡名优先。
    * @param {string} query
-   * @param {Array} [cards] 用于判断"是否恰好是某张卡的名字",省略则退化为纯字段解析
    */
-  function parseQuery(query, cards) {
+  function parseQuery(query) {
     var raw = String(query == null ? '' : query).trim();
     var parts = raw.split(/\s+/).filter(Boolean);
-    var exactNames = null;
-    if (cards && cards.length) {
-      exactNames = new Set();
-      for (var i = 0; i < cards.length; i++) exactNames.add(String(cards[i].nickname).toLowerCase());
-    }
     var tokens = parts.map(function (text) {
       var lower = text.toLowerCase();
-      var isExactName = exactNames ? exactNames.has(lower) : false;
-      if (!isExactName) {
-        var nation = matchWord(NATIONS, text);
-        if (nation) return { text: text, kind: 'nation', key: nation };
-        var type = matchWord(TYPES, text);
-        if (type) return { text: text, kind: 'type', key: type };
-        var rarity = matchWord(RARITIES, text);
-        if (rarity) return { text: text, kind: 'rarity', key: rarity };
-      }
+      var nation = matchWord(NATIONS, text);
+      if (nation) return { text: text, kind: 'nation', key: nation };
+      var type = matchWord(TYPES, text);
+      if (type) return { text: text, kind: 'type', key: type };
+      var rarity = matchWord(RARITIES, text);
+      if (rarity) return { text: text, kind: 'rarity', key: rarity };
       return { text: text, kind: 'free', key: lower };
     });
     return {
@@ -135,6 +131,23 @@
       }
       return true;
     });
+    // 单词语查询恰好等于某张卡的卡名时(如「坦克」命中衍生卡 panzer),
+    // 把精确卡名置顶(若因字段词过滤未入选也一并置顶),避免被淹没在候选上限之后。
+    if (!isCompound) {
+      var rawLower = parsed.raw.toLowerCase();
+      var exact = [];
+      var rest = [];
+      for (var j = 0; j < hits.length; j++) {
+        if (String(hits[j].nickname).toLowerCase() === rawLower) exact.push(hits[j]);
+        else rest.push(hits[j]);
+      }
+      if (!exact.length) {
+        for (var k = 0; k < list.length; k++) {
+          if (String(list[k].nickname).toLowerCase() === rawLower) exact.push(list[k]);
+        }
+      }
+      if (exact.length) hits = exact.concat(rest);
+    }
     return { query: parsed, hits: hits, isCompound: isCompound };
   }
 
